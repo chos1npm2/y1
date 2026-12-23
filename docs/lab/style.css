@@ -1,0 +1,39 @@
+:root {
+  color-scheme: light;
+  --ground: #e9edf0; --sheet: #ffffff; --ink: #17242e; --soft: #566773; --line: #c6d0d7;
+  --steel: #7f93a1; --steel-weak: #d5dde3; --ok: #dce4e9; --ask: #f2c14e; --ask-ink: #5a3f00; --bad: #c9302f; --bad-ink: #ffffff; --focus: #1b64be;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ground: #131b21; --sheet: #1c262e; --ink: #e8eef2; --soft: #9fb0bc; --line: #35434e;
+    --steel: #8aa0af; --steel-weak: #2c3943; --ok: #2f3d47; --ask: #d9a632; --ask-ink: #251a00; --bad: #dc4a49; --bad-ink: #ffffff; --focus: #6aabf1;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--ground); color: var(--ink);
+  font: 16px/1.7 "Source Han Sans SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+}
+main { max-width: 1180px; margin: 0 auto; padding: 40px 24px 72px; }
+h1 { font-size: 34px; line-height: 1.25; font-weight: 800; margin: 0 0 10px; }
+h2 { font-size: 20px; line-height: 1.4; font-weight: 700; margin: 0 0 12px; }
+p { margin: 0 0 12px; max-width: 46em; }
+a { color: var(--focus); }
+.soft { color: var(--soft); }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; background: var(--sheet); border: 1px solid var(--steel); border-radius: 4px; padding: 5px 14px; }
+button:hover { border-color: var(--ink); }
+button:disabled { cursor: default; opacity: .5; }
+button.main { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.sheet { background: var(--sheet); padding: 20px; margin-top: 20px; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tag { display: inline-block; padding: 0 8px; border-radius: 3px; background: var(--ok); }
+.tag.ask { background: var(--ask); color: var(--ask-ink); }
+.tag.bad { background: var(--bad); color: var(--bad-ink); }
+ol.log { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+ol.log li { display: grid; grid-template-columns: 84px 46px 1fr; gap: 10px; padding: 3px 8px; border-left: 3px solid transparent; overflow-wrap: anywhere; }
+ol.log li.hit { border-left-color: var(--bad); background: var(--steel-weak); }
+ol.log .t { color: var(--soft); font-variant-numeric: tabular-nums; text-align: right; }
+@media (max-width: 640px) { main { padding: 24px 16px 48px; } h1 { font-size: 27px; } .sheet { padding: 16px; } }

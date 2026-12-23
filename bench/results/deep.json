@@ -1,0 +1,28 @@
+{
+  "seconds": 104,
+  "threads": 16,
+  "deep": [
+    {
+      "workload": "refund",
+      "depth": 3,
+      "schedules": 6929230,
+      "bad": 0,
+      "completed": 6929230,
+      "escalated": 1360355,
+      "modelCalls": 31360593,
+      "byKind": {},
+      "first": null
+    },
+    {
+      "workload": "deploy",
+      "depth": 3,
+      "schedules": 3807637,
+      "bad": 0,
+      "completed": 3807637,
+      "escalated": 125701,
+      "modelCalls": 17602672,
+      "byKind": {},
+      "first": null
+    }
+  ]
+}

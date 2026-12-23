@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ratchet 控制台</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<style>
+  .cols { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
+  #runs button { display: grid; grid-template-columns: 1fr auto; width: 100%; text-align: left; border: 0; border-left: 4px solid transparent; border-radius: 0; padding: 8px 12px; }
+  #runs button[aria-current="true"] { border-left-color: var(--ink); background: var(--steel-weak); }
+  textarea { width: 100%; min-height: 72px; background: var(--ground); border: 1px solid var(--steel); border-radius: 4px; padding: 8px 10px; resize: vertical; }
+  .need { background: var(--ask); color: var(--ask-ink); padding: 14px 16px; margin-bottom: 18px; }
+  .need button { color: var(--ink); }
+  .need code { overflow-wrap: anywhere; }
+  #error { color: var(--bad); min-height: 1.7em; }
+  @media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ratchet 控制台</h1>
+  <p id="info" class="soft"></p>
+  <div class="cols">
+    <div>
+      <section class="sheet">
+        <label for="input"><h2>新任务</h2></label>
+        <textarea id="input"></textarea>
+        <label id="chaosbox" hidden style="display:block;margin:8px 0"><input type="checkbox" id="chaos" checked> 让每个写接口丢失一次响应</label>
+        <button class="main" id="start" type="button">开始任务</button>
+        <div id="error" role="alert"></div>
+      </section>
+      <section class="sheet"><h2>任务</h2><div id="runs"></div></section>
+      <p style="margin-top:20px"><a href="/lab/">打开崩溃实验室</a></p>
+    </div>
+    <section class="sheet" id="detail"></section>
+  </div>
+</main>
+<script type="module" src="console.js"></script>
+</body>
+</html>

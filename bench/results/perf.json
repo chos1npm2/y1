@@ -1,0 +1,32 @@
+{
+  "cpu": "Intel(R) Core(TM) i7-14700HX",
+  "node": "v26.13.1",
+  "durableAppendMs": {
+    "p50": 1.976,
+    "p99": 2.962
+  },
+  "perTurnMs": {
+    "sqlite": {
+      "p50": 8.602,
+      "p99": 9.152
+    },
+    "memory": {
+      "p50": 0.007,
+      "p99": 0.081
+    }
+  },
+  "recovery": [
+    {
+      "events": 100,
+      "p50ms": 0.103
+    },
+    {
+      "events": 1000,
+      "p50ms": 1.392
+    },
+    {
+      "events": 10000,
+      "p50ms": 37.424
+    }
+  ]
+}

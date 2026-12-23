@@ -1,0 +1,534 @@
+{
+  "seconds": 11.7,
+  "threads": 16,
+  "comparison": [
+    {
+      "workload": "refund",
+      "policy": "restart",
+      "depth": 2,
+      "schedules": 57031,
+      "bad": 39745,
+      "completed": 57031,
+      "escalated": 0,
+      "modelCalls": 404786,
+      "byKind": {
+        "duplicate": 39745
+      },
+      "first": [
+        {
+          "at": 14,
+          "kind": "stall",
+          "span": 1
+        }
+      ]
+    },
+    {
+      "workload": "deploy",
+      "policy": "restart",
+      "depth": 2,
+      "schedules": 38439,
+      "bad": 25649,
+      "completed": 38439,
+      "escalated": 0,
+      "modelCalls": 280668,
+      "byKind": {
+        "duplicate": 25649
+      },
+      "first": [
+        {
+          "at": 10,
+          "kind": "crash_late"
+        }
+      ]
+    },
+    {
+      "workload": "refund",
+      "policy": "checkpoint",
+      "depth": 2,
+      "schedules": 39553,
+      "bad": 9370,
+      "completed": 39553,
+      "escalated": 0,
+      "modelCalls": 175328,
+      "byKind": {
+        "duplicate": 9370
+      },
+      "first": [
+        {
+          "at": 14,
+          "kind": "stall",
+          "span": 1
+        }
+      ]
+    },
+    {
+      "workload": "deploy",
+      "policy": "checkpoint",
+      "depth": 2,
+      "schedules": 26263,
+      "bad": 4603,
+      "completed": 26263,
+      "escalated": 0,
+      "modelCalls": 118844,
+      "byKind": {
+        "duplicate": 4603
+      },
+      "first": [
+        {
+          "at": 10,
+          "kind": "crash_late"
+        }
+      ]
+    },
+    {
+      "workload": "refund",
+      "policy": "keys",
+      "depth": 2,
+      "schedules": 39553,
+      "bad": 6383,
+      "completed": 39553,
+      "escalated": 0,
+      "modelCalls": 175328,
+      "byKind": {
+        "duplicate": 6383
+      },
+      "first": [
+        {
+          "at": 14,
+          "kind": "stall",
+          "span": 8
+        }
+      ]
+    },
+    {
+      "workload": "deploy",
+      "policy": "keys",
+      "depth": 2,
+      "schedules": 26263,
+      "bad": 2624,
+      "completed": 26263,
+      "escalated": 0,
+      "modelCalls": 118844,
+      "byKind": {
+        "duplicate": 2624
+      },
+      "first": [
+        {
+          "at": 10,
+          "kind": "crash_late"
+        }
+      ]
+    },
+    {
+      "workload": "refund",
+      "policy": "at_most_once",
+      "depth": 2,
+      "schedules": 47685,
+      "bad": 8820,
+      "completed": 47685,
+      "escalated": 0,
+      "modelCalls": 209650,
+      "byKind": {
+        "false_failure": 8820
+      },
+      "first": [
+        {
+          "at": 17,
+          "kind": "crash_late"
+        }
+      ]
+    },
+    {
+      "workload": "deploy",
+      "policy": "at_most_once",
+      "depth": 2,
+      "schedules": 31022,
+      "bad": 4579,
+      "completed": 31022,
+      "escalated": 0,
+      "modelCalls": 139128,
+      "byKind": {
+        "false_failure": 4579
+      },
+      "first": [
+        {
+          "at": 12,
+          "kind": "crash_late"
+        }
+      ]
+    },
+    {
+      "workload": "refund",
+      "policy": "ratchet",
+      "depth": 2,
+      "schedules": 50312,
+      "bad": 0,
+      "completed": 50312,
+      "escalated": 7034,
+      "modelCalls": 220314,
+      "byKind": {},
+      "first": null
+    },
+    {
+      "workload": "deploy",
+      "policy": "ratchet",
+      "depth": 2,
+      "schedules": 32909,
+      "bad": 0,
+      "completed": 32909,
+      "escalated": 651,
+      "modelCalls": 146784,
+      "byKind": {},
+      "first": null
+    }
+  ],
+  "random": [
+    {
+      "workload": "refund",
+      "maxFaults": 8,
+      "schedules": 60000,
+      "bad": 0,
+      "completed": 59995,
+      "escalated": 12051,
+      "modelCalls": 268788,
+      "byKind": {},
+      "first": null
+    },
+    {
+      "workload": "deploy",
+      "maxFaults": 8,
+      "schedules": 60000,
+      "bad": 0,
+      "completed": 59996,
+      "escalated": 2900,
+      "modelCalls": 273077,
+      "byKind": {},
+      "first": null
+    }
+  ],
+  "ablations": [
+    {
+      "workload": "refund",
+      "ablation": "no_intent",
+      "depth": 1,
+      "schedules": 249,
+      "bad": 21,
+      "completed": 249,
+      "escalated": 3,
+      "modelCalls": 1056,
+      "byKind": {
+        "duplicate": 21
+      },
+      "first": [
+        {
+          "at": 14,
+          "kind": "stall",
+          "span": 8
+        }
+      ]
+    },
+    {
+      "workload": "deploy",
+      "ablation": "no_intent",
+      "depth": 1,
+      "schedules": 196,
+      "bad": 11,
+      "completed": 196,
+      "escalated": 0,
+      "modelCalls": 844,
+      "byKind": {
+        "duplicate": 11
+      },
+      "first": [
+        {
+          "at": 10,
+          "kind": "crash_late"
+        }
+      ]
+    },
+    {
+      "workload": "refund",
+      "ablation": "fresh_key",
+      "depth": 1,
+      "schedules": 281,
+      "bad": 10,
+      "completed": 281,
+      "escalated": 22,
+      "modelCalls": 1184,
+      "byKind": {
+        "duplicate": 10
+      },
+      "first": [
+        {
+          "at": 17,
+          "kind": "crash_late"
+        }
+      ]
+    },
+    {
+      "workload": "deploy",
+      "ablation": "fresh_key",
+      "depth": 1,
+      "schedules": 220,
+      "bad": 10,
+      "completed": 220,
+      "escalated": 2,
+      "modelCalls": 940,
+      "byKind": {
+        "duplicate": 10
+      },
+      "first": [
+        {
+          "at": 18,
+          "kind": "crash_late"
+        }
+      ]
+    },
+    {
+      "workload": "refund",
+      "ablation": "no_fencing",
+      "depth": 1,
+      "schedules": 281,
+      "bad": 101,
+      "completed": 233,
+      "escalated": 10,
+      "modelCalls": 1204,
+      "byKind": {
+        "stuck": 48,
+        "false_failure": 32,
+        "unapproved": 32,
+        "duplicate": 53
+      },
+      "first": [
+        {
+          "at": 1,
+          "kind": "stall",
+          "span": 3
+        }
+      ]
+    },
+    {
+      "workload": "deploy",
+      "ablation": "no_fencing",
+      "depth": 1,
+      "schedules": 220,
+      "bad": 57,
+      "completed": 220,
+      "escalated": 2,
+      "modelCalls": 1144,
+      "byKind": {
+        "duplicate": 57
+      },
+      "first": [
+        {
+          "at": 1,
+          "kind": "stall",
+          "span": 3
+        }
+      ]
+    },
+    {
+      "workload": "refund",
+      "ablation": "no_deadline",
+      "depth": 1,
+      "schedules": 281,
+      "bad": 4,
+      "completed": 281,
+      "escalated": 22,
+      "modelCalls": 1184,
+      "byKind": {
+        "duplicate": 4
+      },
+      "first": [
+        {
+          "at": 23,
+          "kind": "stall",
+          "span": 5
+        }
+      ]
+    },
+    {
+      "workload": "deploy",
+      "ablation": "no_deadline",
+      "depth": 1,
+      "schedules": 220,
+      "bad": 4,
+      "completed": 220,
+      "escalated": 2,
+      "modelCalls": 940,
+      "byKind": {
+        "duplicate": 4
+      },
+      "first": [
+        {
+          "at": 12,
+          "kind": "stall",
+          "span": 5
+        }
+      ]
+    },
+    {
+      "workload": "refund",
+      "ablation": "no_horizon",
+      "depth": 1,
+      "schedules": 281,
+      "bad": 2,
+      "completed": 281,
+      "escalated": 22,
+      "modelCalls": 1184,
+      "byKind": {
+        "duplicate": 2
+      },
+      "first": [
+        {
+          "at": 23,
+          "kind": "crash_late"
+        }
+      ]
+    },
+    {
+      "workload": "deploy",
+      "ablation": "no_horizon",
+      "depth": 1,
+      "schedules": 220,
+      "bad": 2,
+      "completed": 220,
+      "escalated": 2,
+      "modelCalls": 940,
+      "byKind": {
+        "duplicate": 2
+      },
+      "first": [
+        {
+          "at": 12,
+          "kind": "crash_late"
+        }
+      ]
+    },
+    {
+      "workload": "refund",
+      "ablation": "forget_doubt",
+      "depth": 2,
+      "schedules": 50312,
+      "bad": 1,
+      "completed": 50312,
+      "escalated": 7031,
+      "modelCalls": 220314,
+      "byKind": {
+        "duplicate": 1
+      },
+      "first": [
+        {
+          "at": 18,
+          "kind": "stall",
+          "span": 3
+        },
+        {
+          "at": 22,
+          "kind": "crash_long"
+        }
+      ]
+    },
+    {
+      "workload": "deploy",
+      "ablation": "forget_doubt",
+      "depth": 2,
+      "schedules": 32909,
+      "bad": 1,
+      "completed": 32909,
+      "escalated": 648,
+      "modelCalls": 146784,
+      "byKind": {
+        "duplicate": 1
+      },
+      "first": [
+        {
+          "at": 19,
+          "kind": "stall",
+          "span": 3
+        },
+        {
+          "at": 23,
+          "kind": "crash_long"
+        }
+      ]
+    },
+    {
+      "workload": "refund",
+      "ablation": "no_key_ttl",
+      "depth": 1,
+      "schedules": 281,
+      "bad": 1,
+      "completed": 281,
+      "escalated": 20,
+      "modelCalls": 1184,
+      "byKind": {
+        "duplicate": 1
+      },
+      "first": [
+        {
+          "at": 18,
+          "kind": "crash_long"
+        }
+      ]
+    },
+    {
+      "workload": "deploy",
+      "ablation": "no_key_ttl",
+      "depth": 1,
+      "schedules": 220,
+      "bad": 1,
+      "completed": 220,
+      "escalated": 0,
+      "modelCalls": 940,
+      "byKind": {
+        "duplicate": 1
+      },
+      "first": [
+        {
+          "at": 19,
+          "kind": "crash_long"
+        }
+      ]
+    }
+  ],
+  "shrinkDemo": {
+    "seed": 174,
+    "before": [
+      {
+        "at": 12,
+        "kind": "crash_late"
+      },
+      {
+        "at": 25,
+        "kind": "late"
+      },
+      {
+        "at": 26,
+        "kind": "stall",
+        "span": 1
+      },
+      {
+        "at": 37,
+        "kind": "stall",
+        "span": 8
+      },
+      {
+        "at": 39,
+        "kind": "crash_long"
+      },
+      {
+        "at": 40,
+        "kind": "stall",
+        "span": 1
+      }
+    ],
+    "faults": [
+      {
+        "at": 12,
+        "kind": "late"
+      }
+    ],
+    "runs": 266
+  }
+}

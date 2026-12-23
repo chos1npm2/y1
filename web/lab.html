@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ratchet 崩溃实验室</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<style>
+  .cols { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .policies { display: grid; gap: 2px; }
+  .policies button { text-align: left; border: 0; border-left: 4px solid transparent; border-radius: 0; padding: 7px 12px; display: grid; grid-template-columns: 1fr auto; line-height: 1.45; }
+  .policies button[aria-pressed="true"] { border-left-color: var(--ink); background: var(--steel-weak); }
+  .policies small { grid-column: 1 / -1; color: var(--soft); font-size: 13px; }
+  .policies h3 { font-size: 14px; margin: 14px 0 4px; color: var(--soft); font-weight: 600; }
+  .policies h3:first-child { margin-top: 0; }
+  .scroll { overflow-x: auto; padding-bottom: 6px; }
+  table.map { border-collapse: separate; border-spacing: 2px; font-size: 13px; }
+  table.map th { font-weight: 400; text-align: right; padding: 0 8px 0 0; white-space: nowrap; position: sticky; left: 0; background: var(--sheet); z-index: 1; }
+  table.map td { padding: 0; width: 20px; height: 22px; }
+  .cell { display: block; width: 20px; height: 22px; border: 0; border-radius: 2px; padding: 0; background: var(--ok); font-weight: 700; line-height: 22px; text-align: center; }
+  .cell.ask { background: var(--ask); color: var(--ask-ink); }
+  .cell.bad { background: var(--bad); color: var(--bad-ink); }
+  .cell:hover { outline: 2px solid var(--ink); }
+  svg.teeth { display: block; }
+  svg.teeth path { fill: var(--steel-weak); stroke: var(--steel); }
+  svg.teeth path.tool { fill: var(--steel); }
+  svg.teeth path.gone { opacity: .35; }
+  svg.teeth text { fill: var(--ink); font-size: 12px; }
+  .verdict { font-size: 20px; font-weight: 700; margin: 0 0 6px; }
+  .detail { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 28px; }
+  .ledger { border-collapse: collapse; width: 100%; }
+  .ledger td { padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .ledger td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .key { font-size: 14px; }
+  .key i { display: inline-block; width: 18px; height: 18px; line-height: 18px; border-radius: 2px; text-align: center; font-style: normal; font-weight: 700; margin-right: 5px; vertical-align: -3px; }
+  #tip { min-height: 1.7em; font-size: 14px; }
+  @media (max-width: 900px) { .cols, .detail { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>在任意一步拔掉电源，Agent 会不会重复退款？</h1>
+  <p>下面运行的是 Ratchet 的真实内核，外部世界换成了模拟器。选一种恢复策略，再点任意格子，在那一刻制造一次故障。</p>
+  <div class="cols">
+    <section class="sheet" aria-label="恢复策略">
+      <div class="bar" style="margin-bottom:14px"><label for="workload">任务</label><select id="workload"></select></div>
+      <div class="policies" id="policies"></div>
+    </section>
+    <div>
+      <section class="sheet">
+        <h2 id="maptitle">故障地图</h2>
+        <div class="bar" id="chosen" style="margin-bottom:10px"></div>
+        <div class="scroll" id="map"></div>
+        <div id="tip" class="soft" aria-live="polite"></div>
+        <div class="bar key"><span><i style="background:var(--ok)"></i>结果正确</span><span><i style="background:var(--ask);color:var(--ask-ink)">?</i>正确，但需要人工核实</span><span><i style="background:var(--bad);color:var(--bad-ink)">×</i>出错</span></div>
+      </section>
+      <section class="sheet">
+        <p class="verdict" id="verdict"></p>
+        <p class="soft" id="why"></p>
+        <div class="detail">
+          <div><h2>外部世界的账本</h2><table class="ledger" id="ledger"></table></div>
+          <div><h2>执行过程</h2><ol class="log" id="log"></ol></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<script type="module" src="js/web/lab.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "name": "ratchet-agent",
+  "version": "0.1.0",
+  "description": "Crash-safe runtime for tool-using AI agents, with an exhaustive crash-schedule explorer",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "ratchet": "src/cli.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\"",
+    "lab": "node bench/lab.ts",
+    "kill": "node bench/kill.ts",
+    "perf": "node bench/perf.ts",
+    "demo": "node src/cli.ts demo",
+    "serve": "node src/cli.ts serve",
+    "build:pages": "node scripts/build-pages.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}
