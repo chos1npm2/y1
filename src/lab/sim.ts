@@ -4,12 +4,12 @@
  * 给定（工作负载，策略，故障计划），执行过程完全确定：没有随机数、没有真实时钟。
  * 故障用“第几个操作”定位，因此可以枚举、重放和缩减。
  */
-import { decide, drive } from "../engine.ts";
+import { decide, drive, REPEATED } from "../engine.ts";
 import type { DriveResult, EngineConfig, Policy } from "../engine.ts";
 import { canonical, fold } from "../state.ts";
 import { MemoryStore } from "../store-memory.ts";
 import type {
-  Args, Event, Json, Message, ModelReply, Op, ProbeOutcome, Tool, ToolOutcome,
+  Args, Event, Joined, Json, Message, ModelReply, Op, ProbeOutcome, Tool, ToolOutcome,
 } from "../types.ts";
 
 export type Fault =
@@ -31,7 +31,9 @@ export type Fault =
   | { at: number; kind: "model_error" }
   | { at: number; kind: "probe_error" }
   /** 进程长时间停顿、租约过期，新进程执行 span 个操作后旧进程才醒来。 */
-  | { at: number; kind: "stall"; span: number };
+  | { at: number; kind: "stall"; span: number }
+  /** 并行请求中，排在第 pick 位的先返回。 */
+  | { at: number; kind: "reorder"; pick: number };
 export type FaultKind = Fault["kind"];
 
 export interface Workload {
@@ -44,7 +46,9 @@ export interface Workload {
 
 export interface Commit { at: number; tool: string; args: Args; key: string; via: string }
 /** detail 只在展示时才需要，因此是函数；探索时不会为它付出代价。 */
-export interface TraceStep { i: number; at: number; actor: string; op: Op["op"]; detail: () => string; fault?: FaultKind }
+export interface TraceStep { i: number; at: number; actor: string; op: Op["op"]; detail: () => string; fault?: FaultKind;
+  /** 执行 join 时尚未取回的请求数。 */
+  inFlight?: number }
 
 export type Violation = "duplicate" | "false_success" | "false_failure" | "unapproved" | "stuck";
 export interface Outcome {
@@ -62,7 +66,7 @@ export interface Outcome {
 const RUN = "run";
 const LEASE = 30_000;
 const MAX_OPS = 400;
-const COST: Record<Op["op"], number> = { acquire: 2, load: 2, append: 5, release: 2, sleep: 0, model: 1000, tool: 200, probe: 100 };
+const COST: Record<Op["op"], number> = { acquire: 2, load: 2, append: 5, release: 2, sleep: 0, model: 1000, tool: 200, probe: 100, start: 1, join: 0 };
 
 class World {
   clock = 1_000_000;
@@ -72,6 +76,7 @@ class World {
   constructor(tools: Tool[]) { this.tools = new Map(tools.map((t) => [t.name, t])); }
 
   advance(ms: number): void {
+    if (!(ms >= 0)) throw new Error(`时钟不能倒退：${ms}`);
     const target = this.clock + ms;
     this.pending.sort((a, b) => a.at - b.at);
     while (this.pending[0] && this.pending[0].at <= target) {
@@ -107,12 +112,12 @@ function effectId(tool: string, args: Args): string {
   return tool + sig;
 }
 
-interface Actor { name: string; gen: Generator<Op, DriveResult, unknown>; next: Op | null; result: DriveResult | null }
+interface Actor { name: string; inFlight: (Joined & { readyAt: number })[]; gen: Generator<Op, DriveResult, unknown>; next: Op | null; result: DriveResult | null }
 
 function describe(op: Op): string {
   switch (op.op) {
     case "append": return op.events.map((e) => ("callId" in e ? `${e.t}(${e.callId})` : e.t)).join(", ");
-    case "tool": case "probe": return `${op.tool}(${canonical(op.args)})`;
+    case "tool": case "probe": case "start": return `${op.tool}(${canonical(op.args)})`;
     case "sleep": return `${op.ms} ms`;
     default: return "";
   }
@@ -133,7 +138,7 @@ export function simulate(w: Workload, policy: Policy, faults: Fault[]): Outcome 
 
   const spawn = (): Actor => {
     const name = `W${++workers}`;
-    const a: Actor = { name, gen: drive(cfg, RUN, name), next: null, result: null };
+    const a: Actor = { name, inFlight: [], gen: drive(cfg, RUN, name), next: null, result: null };
     resume(a, undefined);
     return a;
   };
@@ -143,7 +148,7 @@ export function simulate(w: Workload, policy: Policy, faults: Fault[]): Outcome 
   };
 
   /** 执行一个操作。返回 "dead" 表示进程在此崩溃。 */
-  const exec = (op: Op, fault: Fault | undefined): { value: unknown } | "dead" => {
+  const exec = (op: Op, fault: Fault | undefined, actor: Actor): { value: unknown } | "dead" => {
     world.advance(COST[op.op]);
     switch (op.op) {
       case "acquire": return { value: store.acquire(op.runId, op.worker, world.clock, world.clock + LEASE) };
@@ -164,9 +169,19 @@ export function simulate(w: Workload, policy: Policy, faults: Fault[]): Outcome 
         const hit = world.commits.some((c) => c.tool === op.tool && c.key === op.key);
         return { value: { ok: true, value: hit ? { found: true, result: { ok: true } } : { found: false } } satisfies ProbeOutcome };
       }
-      case "tool": {
+      case "join": {
+        const [j] = actor.inFlight.splice(fault?.kind === "reorder" ? fault.pick : 0, 1);
+        world.advance(Math.max(0, j!.readyAt - world.clock));
+        store.renew(op.runId, op.epoch, world.clock + LEASE);
+        return { value: j };
+      }
+      case "tool": case "start": {
         const t = world.tools.get(op.tool)!;
-        const out = (value: ToolOutcome) => ({ value });
+        const out = (outcome: ToolOutcome) => {
+          if (op.op === "tool") return { value: outcome };
+          actor.inFlight.push({ callId: op.callId, outcome, readyAt: world.clock + COST.tool });
+          return { value: undefined };
+        };
         // 与 runtime.ts 相同：过期的派发不会发出去，因此确定没有生效。
         if (op.dispatchBy !== null && world.clock > op.dispatchBy) return out({ kind: "rejected", error: "租约已过期", retryable: true });
         switch (fault?.kind) {
@@ -197,6 +212,7 @@ export function simulate(w: Workload, policy: Policy, faults: Fault[]): Outcome 
       const f = byOp.get(i);
       const step: TraceStep = { i, at: world.clock, actor: actor.name, op: op.op, detail: () => describe(op) };
       if (f) step.fault = f.kind;
+      if (op.op === "join") step.inFlight = actor.inFlight.length;
       trace.push(step);
       if (!wake && stalled) stalled.left--;
 
@@ -207,7 +223,7 @@ export function simulate(w: Workload, policy: Policy, faults: Fault[]): Outcome 
         continue;
       }
       const dead = f?.kind === "crash" || f?.kind === "crash_long";
-      const r = dead ? "dead" : exec(op, f);
+      const r = dead ? "dead" : exec(op, f, actor);
       if (r === "dead") {
         world.advance(f?.kind === "crash_long" ? 25 * 3_600_000 : LEASE + 1);
         if (wake) stalled = null; else current = spawn();
@@ -229,7 +245,9 @@ export function simulate(w: Workload, policy: Policy, faults: Fault[]): Outcome 
         decide(store, RUN, c.id, { kind: "doubt", verdict: happened ? "happened" : "retry" }, "sim", world.clock);
       } else if (c) {
         world.advance(60_000);
-        decide(store, RUN, c.id, { kind: "approval", approved: true }, "sim", world.clock);
+        // 审批人批准正常操作，拒绝模型的重复操作。
+        const approved = !c.waitingFor!.reason.startsWith(REPEATED);
+        decide(store, RUN, c.id, { kind: "approval", approved }, "sim", world.clock);
       }
     } else {
       world.advance(LEASE + 1);
@@ -272,13 +290,15 @@ function check(world: World, events: Event[], stuck: boolean, policy: Policy): O
     if (e.t === "doubt_resolved" && e.verdict === "happened") claims.set(e.callId, true);
     if (e.t === "tool_failed") claims.set(e.callId, false);
   }
+  const succeeded = new Set([...claims].filter(([, ok]) => ok).map(([callId]) => id(calls.get(callId)!.tool, calls.get(callId)!.args)));
   for (const [callId, ok] of claims) {
     const c = calls.get(callId);
     const t = c && world.tools.get(c.tool);
     if (!c || !t || t.contract.kind === "read") continue;
     const n = count.get(id(c.tool, c.args)) ?? 0;
     if (ok && n === 0) out.push({ kind: "false_success", detail: `${c.tool} 记录为成功，实际未生效` });
-    if (!ok && n > 0) out.push({ kind: "false_failure", detail: `${c.tool} 记录为失败，实际已生效` });
+    // 第一次确实没生效、模型换一次调用后成功，不算误报失败。
+    if (!ok && n > 0 && !succeeded.has(id(c.tool, c.args))) out.push({ kind: "false_failure", detail: `${c.tool} 记录为失败，实际已生效` });
   }
   for (const c of world.commits) {
     if (!world.tools.get(c.tool)!.needsApproval?.(c.args)) continue;

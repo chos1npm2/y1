@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { decide, drive, SAFE } from "./engine.ts";
 import type { Decision, DriveResult, EngineConfig } from "./engine.ts";
 import { ToolRejected } from "./types.ts";
-import type { Budget, Json, Model, ModelOutcome, Op, ProbeOutcome, Store, Tool, ToolOutcome } from "./types.ts";
+import type { Budget, Joined, Json, Model, ModelOutcome, Op, ProbeOutcome, Store, Tool, ToolOutcome } from "./types.ts";
 
 export interface RuntimeOptions {
   store: Store;
@@ -88,13 +88,14 @@ export class Runtime {
   /** 推进一个任务，直到结束、等待人工，或租约被别人接管。 */
   async run(runId: string): Promise<DriveResult> {
     const gen = drive(this.cfg, runId, this.worker);
+    const inFlight = new Map<string, Promise<Joined>>();
     let heartbeat: NodeJS.Timeout | undefined;
     try {
       let r = gen.next();
       while (!r.done) {
         const op = r.value;
         this.onOp?.(op);
-        const value = await this.exec(op);
+        const value = await this.exec(op, inFlight);
         if (op.op === "acquire" && value) {
           const { epoch } = value as { epoch: number };
           heartbeat = setInterval(() => {
@@ -126,7 +127,7 @@ export class Runtime {
     await Promise.all(active.values());
   }
 
-  private async exec(op: Op): Promise<unknown> {
+  private async exec(op: Op, inFlight: Map<string, Promise<Joined>>): Promise<unknown> {
     const { store } = this;
     switch (op.op) {
       case "acquire": return store.acquire(op.runId, op.worker, Date.now(), op.until);
@@ -136,6 +137,15 @@ export class Runtime {
       case "sleep": return sleep(op.ms);
       case "model": return this.callModel(op);
       case "tool": return this.callTool(op);
+      case "start":
+        // callTool 从不抛异常，因此即使本进程随后被拦下，也不会留下未处理的拒绝。
+        inFlight.set(op.callId, this.callTool(op).then((outcome) => ({ callId: op.callId, outcome })));
+        return undefined;
+      case "join": {
+        const j = await Promise.race(inFlight.values());
+        inFlight.delete(j.callId);
+        return j;
+      }
       case "probe": return this.callProbe(op);
     }
   }
@@ -148,7 +158,7 @@ export class Runtime {
     }
   }
 
-  private async callTool(op: Op & { op: "tool" }): Promise<ToolOutcome> {
+  private async callTool(op: Op & { op: "tool" | "start" }): Promise<ToolOutcome> {
     const t = this.cfg.tools.get(op.tool)!;
     // 检查与发送之间没有 await；剩余的微小窗口由 settleMs 吸收。
     if (op.dispatchBy !== null && Date.now() > op.dispatchBy) return { kind: "rejected", error: "租约已过期，未派发", retryable: true };

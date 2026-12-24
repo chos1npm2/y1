@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SAFE } from "../src/engine.ts";
-import { explore, randomSchedule, shrink } from "../src/lab/explore.ts";
+import { explore, randomSchedule, rng, shrink } from "../src/lab/explore.ts";
 import { ABLATIONS, BASELINES } from "../src/lab/policies.ts";
 import { simulate } from "../src/lab/sim.ts";
-import { WORKLOADS, deploy } from "../src/lab/workloads.ts";
+import { WORKLOADS, deploy, incident, randomWorkload } from "../src/lab/workloads.ts";
 
 for (const w of WORKLOADS) {
   test(`${w.title}：穷举全部单故障计划，Ratchet 无违规且总能完成`, () => {
@@ -54,4 +54,30 @@ test("缩减后的计划更小，且仍触发同类违规", () => {
     assert.ok(simulate(deploy, policy, s.faults).violations.some((v) => v.kind === kind));
   }
   assert.equal(checked, 5);
+});
+
+test("随机生成的任务 × 随机故障，Ratchet 无违规", () => {
+  let parallel = 0;
+  for (let seed = 0; seed < 6000; seed++) {
+    const w = randomWorkload(seed, rng);
+    const f = randomSchedule(w, SAFE, seed, 5);
+    const o = simulate(w, SAFE, f);
+    assert.deepEqual(o.violations, [], `seed=${seed} ${JSON.stringify(f)}`);
+    if (o.trace.some((x) => x.op === "start")) parallel++;
+  }
+  assert.ok(parallel > 1500, "应有足够多的任务真正用到并行");
+});
+
+test("回归：查询期间整机休眠越过落定时刻，不会产生负的等待时间", () => {
+  const w = randomWorkload(362, rng);
+  const f = [{ at: 8, kind: "crash" }, { at: 12, kind: "stall", span: 1 }, { at: 17, kind: "stall", span: 3 }, { at: 18, kind: "crash_long" }, { at: 31, kind: "crash" }] as const;
+  assert.equal(simulate(w, SAFE, [...f]).status, "completed");
+});
+
+test("并行请求的完成顺序也在枚举范围内", () => {
+  const o = simulate(incident, SAFE, []);
+  const at = o.trace.find((x) => x.op === "join")!.i;
+  const swapped = simulate(incident, SAFE, [{ at, kind: "reorder", pick: 1 }]);
+  const order = (x: typeof o) => x.events.flatMap((e) => (e.t === "tool_completed" ? [e.callId] : [])).slice(0, 2);
+  assert.deepEqual([order(o), order(swapped)], [["1.0", "1.1"], ["1.1", "1.0"]]);
 });

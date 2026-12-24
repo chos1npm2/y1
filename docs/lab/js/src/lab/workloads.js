@@ -47,4 +47,65 @@ export const deploy           = {
   ),
 };
 
-export const WORKLOADS             = [refund, deploy];
+const concurrent = (t      )       => ({ ...t, concurrent: true });
+
+/** 同一轮内既有并行读，也有三种契约的并行写。 */
+export const incident           = {
+  name: "incident", title: "故障处置（并行）",
+  input: "支付服务报错率升高，请排查并处置",
+  tools: [
+    tool("read_metrics", { kind: "read" }),
+    tool("read_logs", { kind: "read" }),
+    concurrent(tool("restart", { kind: "idempotent", keyTtlMs: DAY, settleMs: 60_000 })),
+    concurrent(tool("open_ticket", { kind: "verifiable", settleMs: 60_000 })),
+    concurrent(tool("page_oncall", { kind: "opaque", settleMs: 60_000 })),
+  ],
+  model: script(
+    say("同时查看指标和日志。", ["read_metrics", { service: "pay" }], ["read_logs", { service: "pay" }]),
+    say("重启、建工单并通知值班。", ["restart", { service: "pay" }], ["open_ticket", { title: "支付报错" }], ["page_oncall", { team: "pay" }]),
+    say("已重启服务、创建工单并通知值班。"),
+  ),
+};
+
+export const WORKLOADS             = [refund, deploy, incident];
+
+/**
+ * 随机任务：工具数量、契约、是否并行、是否需要批准、每轮调用都由种子决定。
+ * 模型也会犯错：偶尔重复发起同一个写操作；看到失败后偶尔换一次调用重试。
+ */
+export function randomWorkload(seed        , random                                )           {
+  const r = random(seed);
+  const pick =    (xs     )    => xs[Math.floor(r() * xs.length)] ;
+  const tools = Array.from({ length: 2 + Math.floor(r() * 4) }, (_, i)       => {
+    const settleMs = pick([5_000, 60_000]);
+    const contract = pick          ([
+      { kind: "read" }, { kind: "idempotent", settleMs, keyTtlMs: pick([120_000, DAY]) }, { kind: "verifiable", settleMs }, { kind: "opaque", settleMs },
+    ]);
+    const t = tool(`${contract.kind}_${i}`, contract, r() < 0.2 ? () => true : undefined);
+    return r() < 0.6 ? concurrent(t) : t;
+  });
+  const writes                   = [];
+  let n = 0;
+  const plan = Array.from({ length: 1 + Math.floor(r() * 4) }, (_, turn) => say(`第 ${turn + 1} 步`,
+    ...Array.from({ length: 1 + Math.floor(r() * 3) }, ()                 => {
+      if (writes.length && r() < 0.12) return pick(writes);
+      const call                 = [pick(tools).name, { n: n++ }];
+      if (!call[0].startsWith("read")) writes.push(call);
+      return call;
+    })));
+  plan.push(say("完成"));
+  const retries = r() < 0.5;
+  const RETRY = "重试失败的操作";
+  return {
+    name: `random-${seed}`, title: `随机任务 ${seed}`, input: "随机任务", tools,
+    model: (m) => {
+      const said = m.filter((x) => x.role === "assistant");
+      const last = said.at(-1);
+      if (retries && last && last.content !== RETRY) {
+        const failed = m.slice(m.lastIndexOf(last) + 1).flatMap((x) => (x.role === "tool" && !x.ok ? [last.calls.find((c) => c.id === x.callId) ] : []));
+        if (failed.length) return say(RETRY, ...failed.map((c)                 => [c.tool, c.args]));
+      }
+      return plan[Math.min(said.filter((x) => x.content !== RETRY).length, plan.length - 1)] ;
+    },
+  };
+}

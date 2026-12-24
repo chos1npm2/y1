@@ -1,36 +1,38 @@
 /**
  * 实验室评测。
- *   node bench/lab.ts [输出.json]          对照、消融、随机计划，16 线程约 12 秒
- *   node bench/lab.ts --deep [输出.json]   穷举三重故障，约 1070 万条计划，16 线程约 2 分钟
+ *   node bench/lab.ts [输出.json]          对照、消融、随机计划，16 线程约 80 秒
+ *   加 --quick                             随机部分只跑十分之一，用于 CI
+ *   node bench/lab.ts --deep [输出.json]   穷举三重故障，约 1830 万条计划，16 线程约 4 分钟
  */
 import { writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { isMainThread, parentPort, Worker } from "node:worker_threads";
 import { SAFE } from "../src/engine.ts";
-import { explore, extensions, randomSchedule, shrink, someSpans } from "../src/lab/explore.ts";
+import { explore, extensions, randomSchedule, rng, shrink, someSpans } from "../src/lab/explore.ts";
 import type { Summary } from "../src/lab/explore.ts";
 import { ABLATIONS, BASELINES } from "../src/lab/policies.ts";
 import { simulate } from "../src/lab/sim.ts";
 import type { Fault, Violation } from "../src/lab/sim.ts";
-import { WORKLOADS } from "../src/lab/workloads.ts";
+import { randomWorkload, WORKLOADS } from "../src/lab/workloads.ts";
 
 type Job = { w: number; p: string } & (
   | { kind: "explore"; depth: number; root: Fault[] }
-  | { kind: "random"; from: number; to: number });
+  | { kind: "random" | "generated"; from: number; to: number });
 interface Part { schedules: number; bad: number; completed: number; escalated: number; modelCalls: number; byKind: Summary["byKind"]; first: Fault[] | null }
 
 const all = [...BASELINES, ...ABLATIONS];
 const policyOf = (id: string) => all.find((p) => p.id === id)!.policy;
 
 function work(j: Job): Part {
-  const w = WORKLOADS[j.w]!;
+  const fixed = WORKLOADS[j.w]!;
   const policy = policyOf(j.p);
   if (j.kind === "explore") {
-    const s = explore(w, policy, j.depth, false, j.root);
+    const s = explore(fixed, policy, j.depth, false, j.root);
     return { ...s, first: s.first?.faults ?? null };
   }
   const out: Part = { schedules: 0, bad: 0, completed: 0, escalated: 0, modelCalls: 0, byKind: {}, first: null };
   for (let seed = j.from; seed < j.to; seed++) {
+    const w = j.kind === "generated" ? randomWorkload(seed, rng) : fixed;
     const f = randomSchedule(w, policy, seed, 8);
     const o = simulate(w, policy, f);
     out.schedules++;
@@ -46,7 +48,7 @@ if (!isMainThread) {
   parentPort!.on("message", (j: Job) => parentPort!.postMessage(work(j)));
 } else {
   const started = performance.now();
-  const size = Math.max(1, Math.min(16, availableParallelism() - 4));
+  const size = Math.max(1, Math.min(16, Math.floor(availableParallelism() * 0.6)));
   const workers = Array.from({ length: size }, () => new Worker(new URL(import.meta.url)));
   const idle = [...workers];
   const waiting: ((w: Worker) => void)[] = [];
@@ -88,10 +90,17 @@ if (!isMainThread) {
   }
   const comparison = await Promise.all(BASELINES.flatMap((b) => names.map(async (workload, w) => ({ workload, policy: b.id, depth: 2, ...await full(w, b.id, 2) }))));
   lap("对照组完成");
-  const SEEDS = 60_000;
+  const scale = process.argv.includes("--quick") ? 0.1 : 1;
+  const SEEDS = 60_000 * scale;
   const random = await Promise.all(names.map(async (workload, w) => ({ workload, maxFaults: 8, ...merge(await Promise.all(
     Array.from({ length: 24 }, (_, i) => submit({ kind: "random", w, p: "ratchet", from: i * SEEDS / 24, to: (i + 1) * SEEDS / 24 })))) })));
   lap("随机计划完成");
+  // 每个种子对应一个不同的任务和一条故障计划。消融用较少的种子，只看检出率。
+  const TASKS = 240_000 * scale;
+  const spread = async (p: string, total: number) => ({ policy: p, ...merge(await Promise.all(
+    Array.from({ length: 24 }, (_, i) => submit({ kind: "generated", w: 0, p, from: i * total / 24, to: (i + 1) * total / 24 })))) });
+  const generated = await Promise.all(all.map((p) => spread(p.id, p.id === "ratchet" ? TASKS : 24_000 * scale)));
+  lap("随机任务完成");
   // 每个消融取能发现它的最小深度，报告该深度下的触发比例。
   const ablations = await Promise.all(ABLATIONS.flatMap((a) => names.map(async (workload, w) => {
     for (const depth of [1, 2]) {
@@ -112,9 +121,10 @@ if (!isMainThread) {
     if (kind && f.length >= 6) shrinkDemo = { seed, before: f, ...shrink(w, policy, f, kind) };
   }
   await Promise.all(workers.map((x) => x.terminate()));
-  const result = { seconds: Math.round((performance.now() - started) / 100) / 10, threads: size, comparison, random, ablations, shrinkDemo };
+  const result = { seconds: Math.round((performance.now() - started) / 100) / 10, threads: size, comparison, random, generated, ablations, shrinkDemo };
   console.table(comparison.map((r) => ({ 负载: r.workload, 策略: r.policy, 计划数: r.schedules, 违规: r.bad, 违规率: `${(100 * r.bad / r.schedules).toFixed(1)}%`, 问人: r.escalated, 模型调用: (r.modelCalls / r.schedules).toFixed(2) })));
   console.table(random.map((r) => ({ 负载: r.workload, 方式: "随机 1-8 故障", 计划数: r.schedules, 违规: r.bad, 完成: r.completed })));
+  console.table(generated.map((r) => ({ 随机任务: r.policy, 任务数: r.schedules, 违规: r.bad, 违规率: `${(100 * r.bad / r.schedules).toFixed(2)}%`, 完成: r.completed })));
   console.table(ablations.map((r) => ({ 负载: r.workload, 消融: r.ablation, 深度: r.depth, 计划数: r.schedules, 触发: r.bad, 最小反例: JSON.stringify(r.first) })));
   console.log("缩减示例", JSON.stringify(shrinkDemo), `\n用时 ${result.seconds}s，${size} 线程，SAFE=${JSON.stringify(SAFE)}`);
   save(result);

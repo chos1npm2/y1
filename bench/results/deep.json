@@ -1,5 +1,5 @@
 {
-  "seconds": 104,
+  "seconds": 254,
   "threads": 16,
   "deep": [
     {
@@ -8,8 +8,8 @@
       "schedules": 6929230,
       "bad": 0,
       "completed": 6929230,
-      "escalated": 1360355,
-      "modelCalls": 31360593,
+      "escalated": 1360391,
+      "modelCalls": 31360611,
       "byKind": {},
       "first": null
     },
@@ -20,7 +20,18 @@
       "bad": 0,
       "completed": 3807637,
       "escalated": 125701,
-      "modelCalls": 17602672,
+      "modelCalls": 17602690,
+      "byKind": {},
+      "first": null
+    },
+    {
+      "workload": "incident",
+      "depth": 3,
+      "schedules": 7595220,
+      "bad": 0,
+      "completed": 7595220,
+      "escalated": 4327814,
+      "modelCalls": 25504912,
       "byKind": {},
       "first": null
     }

@@ -1,19 +1,19 @@
 {
   "boundary": {
-    "trials": 48,
-    "withKill": 32,
-    "kills": 33,
-    "correct": 48,
-    "askedHuman": 2,
+    "trials": 96,
+    "withKill": 65,
+    "kills": 65,
+    "correct": 96,
+    "askedHuman": 8,
     "failures": []
   },
   "random": {
     "trials": 60,
-    "withKill": 46,
-    "kills": 75,
+    "withKill": 47,
+    "kills": 76,
     "correct": 60,
-    "askedHuman": 18,
+    "askedHuman": 15,
     "failures": []
   },
-  "seconds": 24.7
+  "seconds": 24.1
 }

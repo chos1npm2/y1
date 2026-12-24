@@ -9,7 +9,7 @@ import { openAICompat } from "../src/model-openai.ts";
 import { toOtlp } from "../src/otel.ts";
 import { Runtime } from "../src/runtime.ts";
 import type { RuntimeOptions } from "../src/runtime.ts";
-import { fold } from "../src/state.ts";
+import { fold, transcript } from "../src/state.ts";
 import { MemoryStore } from "../src/store-memory.ts";
 import { ToolRejected } from "../src/types.ts";
 import type { Args, Message, Model, ModelReply, Tool } from "../src/types.ts";
@@ -185,4 +185,46 @@ test("OTLP 导出：同一条轨迹、ID 稳定、失败可见", async () => {
   assert.equal(new Set(spans.map((s) => s.spanId)).size, spans.length);
   assert.ok(spans.slice(1).every((s) => s.parentSpanId === spans[0]!.spanId));
   assert.deepEqual(get(), spans);
+});
+
+test("同一轮的并行工具：真的同时执行，先返回的先落盘", async () => {
+  const wait = (name: string, ms: number): Tool => ({ name, description: "", parameters: { type: "object" }, contract: { kind: "read" },
+    execute: () => new Promise((r) => setTimeout(r, ms, name)) });
+  const rt = make({ model: steps({ calls: [{ tool: "slow", args: {} }, { tool: "fast", args: {} }] }, { text: "完成" }), tools: [wait("slow", 300), wait("fast", 100)] });
+  const id = rt.start("x");
+  const t = performance.now();
+  assert.equal(await rt.run(id), "completed");
+  assert.ok(performance.now() - t < 390, "耗时应接近最慢的一个，而不是两者之和");
+  const events = rt.store.load(id);
+  assert.deepEqual(events.flatMap((e) => (e.t === "tool_completed" ? [e.result] : [])), ["fast", "slow"]);
+  // 模型看到的顺序始终与它发起的顺序一致，与谁先返回无关。
+  assert.deepEqual(transcript(fold(events)).flatMap((m) => (m.role === "tool" ? [m.content] : [])), ["slow", "fast"]);
+});
+
+test("写操作默认不并行；同一组里完全相同的两个写操作，第二个要先问人", async () => {
+  let running = 0;
+  let peak = 0;
+  let ran = 0;
+  const act = async () => { ran++; peak = Math.max(peak, ++running); await new Promise((r) => setTimeout(r, 10)); running--; return null; };
+  const two = steps({ calls: [{ tool: "act", args: { n: 1 } }, { tool: "act", args: { n: 2 } }] }, { text: "完成" });
+  const serial = make({ model: two, tools: [opaque(act)] });
+  assert.equal(await serial.run(serial.start("x")), "completed");
+  assert.equal(peak, 1);
+  const parallel = make({ model: two, tools: [opaque(act, { concurrent: true })] });
+  assert.equal(await parallel.run(parallel.start("x")), "completed");
+  assert.equal(peak, 2);
+  ran = 0;
+  const twins = make({ model: steps({ calls: [{ tool: "act", args: { n: 1 } }, { tool: "act", args: { n: 1 } }] }), tools: [opaque(act, { concurrent: true })] });
+  assert.equal(await twins.run(twins.start("x")), "waiting");
+  assert.equal(ran, 1);
+});
+
+test("需要批准的重复操作，会告诉审批人这是第二次", async () => {
+  const again = { calls: [{ tool: "act", args: { n: 1 } }] };
+  const rt = make({ model: steps(again, again), tools: [opaque(async () => null, { needsApproval: () => true })] });
+  const id = rt.start("x");
+  await rt.run(id);
+  rt.decide(id, "1.0", { kind: "approval", approved: true }, "tester");
+  await rt.run(id);
+  assert.match(fold(rt.store.load(id)).calls[1]!.waitingFor!.reason, /重复/);
 });

@@ -21,7 +21,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 interface Trial { killed: number; ok: boolean; human: number; why: string }
 
 /** nextKill 返回：{at} 第几个操作前自杀；{after} 就绪后多少毫秒由外部杀死；null 不再注入。 */
-async function trial(name: string, nextKill: (spawnNo: number) => { at: number } | { after: number } | null): Promise<Trial> {
+async function trial(name: string, mode: "serial" | "parallel", nextKill: (spawnNo: number) => { at: number } | { after: number } | null): Promise<Trial> {
   const shop = await startShop(25);
   const path = join(dir, `${name}.db`);
   const store = new SqliteStore(path);
@@ -31,7 +31,7 @@ async function trial(name: string, nextKill: (spawnNo: number) => { at: number }
   try {
     for (let n = 0; n < 40; n++) {
       const kill = nextKill(n);
-      const p: ChildProcess = spawn(process.execPath, [child, path, shop.url, "run", kill && "at" in kill ? String(kill.at) : "-1"], { stdio: ["ignore", "pipe", "pipe"] });
+      const p: ChildProcess = spawn(process.execPath, [child, path, shop.url, "run", kill && "at" in kill ? String(kill.at) : "-1", mode], { stdio: ["ignore", "pipe", "pipe"] });
       let out = "";
       let err = "";
       p.stderr!.on("data", (d) => { err += d; });
@@ -77,14 +77,14 @@ async function pool(jobs: (() => Promise<Trial>)[], size: number): Promise<Trial
 try {
   const t = performance.now();
   // 第一个进程最多执行到等待批准，其余操作在第二个进程里；两段都扫一遍。
-  const boundary = [0, 1].flatMap((proc) => Array.from({ length: 24 }, (_, k) =>
-    () => trial(`b${proc}-${k}`, (n) => (n === proc ? { at: k } : null))));
+  const boundary = (["serial", "parallel"] as const).flatMap((mode) => [0, 1].flatMap((proc) => Array.from({ length: 24 }, (_, k) =>
+    () => trial(`b-${mode}-${proc}-${k}`, mode, (n) => (n === proc ? { at: k } : null)))));
   const random = Array.from({ length: 60 }, (_, seed) => {
     const r = rng(seed);
-    return () => trial(`r${seed}`, (n) => (n < 5 ? { after: Math.floor(r() * 220) } : null));
+    return () => trial(`r${seed}`, seed % 2 ? "parallel" : "serial", (n) => (n < 5 ? { after: Math.floor(r() * 220) } : null));
   });
-  const a = await pool(boundary, 8);
-  const b = await pool(random, 8);
+  const a = await pool(boundary, 12);
+  const b = await pool(random, 12);
   const sum = (x: Trial[]) => ({
     trials: x.length, withKill: x.filter((y) => y.killed).length, kills: x.reduce((s, y) => s + y.killed, 0),
     correct: x.filter((y) => y.ok).length, askedHuman: x.filter((y) => y.human).length, failures: x.filter((y) => !y.ok).map((y) => y.why),

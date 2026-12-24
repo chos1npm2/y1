@@ -9,11 +9,11 @@ import { WORKLOADS } from "../src/lab/workloads.js";
 const KINDS                        = [
   ["crash", "进程崩溃"], ["crash_long", "崩溃并停机 25 小时"], ["crash_late", "崩溃，请求稍后生效"], ["stall", "进程假死后醒来"],
   ["lost_reply", "已生效，响应丢失"], ["late", "超时，请求稍后生效"], ["dropped", "请求丢失"], ["throttled", "被限流（429）"],
-  ["model_error", "模型接口报错"], ["probe_error", "查询接口报错"],
+  ["model_error", "模型接口报错"], ["probe_error", "查询接口报错"], ["reorder", "后发的请求先返回"],
 ];
 const kindName = new Map(KINDS);
 const OPS                         = {
-  acquire: "获取租约", load: "读取日志", append: "写日志", release: "释放租约", sleep: "等待", model: "调用模型", tool: "调用工具", probe: "查询是否生效",
+  acquire: "获取租约", load: "读取日志", append: "写日志", release: "释放租约", sleep: "等待", model: "调用模型", tool: "调用工具", probe: "查询是否生效", start: "发出请求", join: "等待任一结果",
 };
 const $ = (id        ) => document.getElementById(id) ;
 function el(tag        , attrs                         = {}, ...kids                   )              {
@@ -58,15 +58,15 @@ function teeth(trace             , from        )                {
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("class", "teeth");
   svg.setAttribute("width", String(trace.length * W));
-  svg.setAttribute("height", "74");
+  svg.setAttribute("height", "94");
   svg.setAttribute("aria-hidden", "true");
-  /** 两行标签各自已占用到的横坐标。 */
-  const used = [-1, -1];
+  /** 三行标签各自已占用到的横坐标。 */
+  const used = [-1, -1, -1];
   for (const [i, s] of trace.entries()) {
-    const big = s.op === "tool";
+    const big = s.op === "tool" || s.op === "start";
     const x = i * W;
     const p = document.createElementNS(NS, "path");
-    p.setAttribute("d", `M${x} 74 L${x + W - 3} ${big ? 44 : 60} L${x + W - 3} 74 Z`);
+    p.setAttribute("d", `M${x} 94 L${x + W - 3} ${big ? 64 : 80} L${x + W - 3} 94 Z`);
     p.setAttribute("class", `${big ? "tool" : ""}${s.i < from ? " gone" : ""}`);
     svg.append(p);
     if (!big) continue;
@@ -74,11 +74,11 @@ function teeth(trace             , from        )                {
     const width = name.length * 7;
     const left = Math.max(0, Math.min(x + W - 3 - width / 2, trace.length * W - width));
     const row = used.findIndex((end) => left > end);
-    if (row < 0) continue; // 两行都放不下时省略，格子的说明里仍有名称
+    if (row < 0) continue; // 都放不下时省略，格子的说明里仍有名称
     used[row] = left + width;
     const t = document.createElementNS(NS, "text");
     t.setAttribute("x", String(left));
-    t.setAttribute("y", String(row ? 14 : 34));
+    t.setAttribute("y", String(54 - 20 * row));
     t.textContent = name;
     svg.append(t);
   }

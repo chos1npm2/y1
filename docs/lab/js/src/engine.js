@@ -80,9 +80,17 @@ export function* drive(cfg              , runId        , worker        )        
     else if (!r.retryable) yield* record({ t: "run_failed", at: now(), error: `模型调用失败：${r.error}` });
   }
 
+  const keyOf = (c           , attempt        ) => (policy.stableKey ? `${runId}/${c.id}` : `${runId}/${c.id}/${epoch}.${attempt}`);
+
+  function* settle(callId        , attempt        , r             )                               {
+    if (r.kind === "ok") yield* record({ t: "tool_completed", at: now(), callId, result: r.result, via: "reply" });
+    else if (r.kind === "unknown") yield* record({ t: "tool_unknown", at: now(), callId, attempt, error: r.error });
+    else yield* record({ t: "tool_rejected", at: now(), callId, attempt, error: r.error, retryable: r.retryable });
+  }
+
   function* dispatch(c           )                               {
     const attempt = c.attempts + 1;
-    const key = policy.stableKey ? `${runId}/${c.id}` : `${runId}/${c.id}/${epoch}.${attempt}`;
+    const key = keyOf(c, attempt);
     const at = now();
     const dispatchBy = at + cfg.leaseMs;
     if (policy.logIntent) yield* record({ t: "tool_intent", at, callId: c.id, attempt, key, dispatchBy });
@@ -90,9 +98,39 @@ export function* drive(cfg              , runId        , worker        )        
       op: "tool", runId, epoch, tool: c.tool, args: c.args, key,
       dispatchBy: policy.dispatchDeadline ? dispatchBy : null,
     })               ;
-    if (r.kind === "ok") yield* record({ t: "tool_completed", at: now(), callId: c.id, result: r.result, via: "reply" });
-    else if (r.kind === "unknown") yield* record({ t: "tool_unknown", at: now(), callId: c.id, attempt, error: r.error });
-    else yield* record({ t: "tool_rejected", at: now(), callId: c.id, attempt, error: r.error, retryable: r.retryable });
+    yield* settle(c.id, attempt, r);
+  }
+
+  /**
+   * 同时执行一组调用。所有意图在一次追加中落盘，之后每收到一个结果就立刻记录，
+   * 因此崩溃时只有尚未返回的调用存疑。存疑和被拒绝的调用随后由 advance 逐个处理。
+   */
+  function* dispatchGroup(group             )                               {
+    const at = now();
+    const dispatchBy = at + cfg.leaseMs;
+    const reqs = group.map((c) => ({ c, attempt: c.attempts + 1, key: keyOf(c, c.attempts + 1) }));
+    if (policy.logIntent) {
+      yield* record(...reqs.map(({ c, attempt, key })        => ({ t: "tool_intent", at, callId: c.id, attempt, key, dispatchBy })));
+    }
+    for (const { c, key } of reqs) {
+      yield { op: "start", runId, epoch, callId: c.id, tool: c.tool, args: c.args, key, dispatchBy: policy.dispatchDeadline ? dispatchBy : null };
+    }
+    for (let n = reqs.length; n > 0; n--) {
+      const j = (yield { op: "join", runId, epoch })          ;
+      yield* settle(j.callId, reqs.find((r) => r.c.id === j.callId) .attempt, j.outcome);
+    }
+  }
+
+  /** 从 first 开始，取出可以一起执行的相邻新调用。需要人工、参数非法或互为重复的调用不会入组。 */
+  function groupFrom(first           )              {
+    const group              = [];
+    for (const c of s.calls.slice(s.calls.indexOf(first))) {
+      const t = cfg.tools.get(c.tool);
+      if (c.phase !== "new" || !t || !(t.concurrent ?? t.contract.kind === "read")) break;
+      if (validateArgs(t.parameters, c.args) || approvalReason(s, c, t, group)) break;
+      group.push(c);
+    }
+    return group;
   }
 
   /** 过了这个时刻，之前派发的请求要么已经生效，要么永远不会生效。 */
@@ -138,7 +176,8 @@ export function* drive(cfg              , runId        , worker        )        
           // “查到了”随时可信；“没查到”只有在在途请求必然落定后才可信。
           const horizon = horizonOf(c, t);
           if (startedAt > horizon) return yield* record({ t: "tool_absent", at: now(), callId: c.id });
-          yield { op: "sleep", runId, epoch, ms: horizon - now() + 1 };
+          // 查询期间整机可能休眠过，此刻也许早已越过 horizon。
+          yield { op: "sleep", runId, epoch, ms: Math.max(0, horizon - now() + 1) };
         }
         return yield* escalate(c, t, "多次查询失败，无法确认是否生效");
       }
@@ -175,7 +214,11 @@ export function* drive(cfg              , runId        , worker        )        
     while (s.status === "running") {
       const open = s.calls.find((c) => c.phase !== "settled");
       const turn = s.turns.at(-1);
-      if (open) yield* advance(open);
+      if (open) {
+        const group = groupFrom(open);
+        if (group.length > 1) yield* dispatchGroup(group);
+        else yield* advance(open);
+      }
       else if (turn && turn.callIds.length === 0) yield* record({ t: "run_completed", at: now(), output: turn.text });
       else yield* callModel();
     }
@@ -187,12 +230,17 @@ export function* drive(cfg              , runId        , worker        )        
   }
 }
 
-function approvalReason(s          , c           , t      )                {
-  if (t.needsApproval?.(c.args)) return "该操作需要人工批准";
-  if (t.contract.kind === "read") return null;
-  const sig = canonical(c.args);
-  const twin = s.calls.find((o) => o !== c && o.tool === c.tool && o.outcome?.ok && canonical(o.args) === sig);
-  return twin ? `模型重复发起了与 ${twin.id} 完全相同的操作` : null;
+export const REPEATED = "模型重复发起了完全相同的操作";
+
+/** group 是即将同时发出的调用：它们还没有结果，但同样算“已经做过”。 */
+function approvalReason(s          , c           , t      , group              = [])                {
+  if (t.contract.kind !== "read") {
+    const sig = canonical(c.args);
+    const twin = s.calls.find((o) => o !== c && o.tool === c.tool && (o.outcome?.ok || group.includes(o)) && canonical(o.args) === sig);
+    // 先于一般的批准理由，否则审批人看不出这是第二次。
+    if (twin) return `${REPEATED}（见 ${twin.id}）`;
+  }
+  return t.needsApproval?.(c.args) ? "该操作需要人工批准" : null;
 }
 
 

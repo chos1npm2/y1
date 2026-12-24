@@ -33,6 +33,8 @@ export interface Tool {
   /** 返回 true 表示执行前需要人工批准。 */
   needsApproval?: (args: Args) => boolean;
   timeoutMs?: number;
+  /** 能否与同一轮中相邻的调用同时执行。默认只有 read 可以；写操作必须由作者确认互不依赖。 */
+  concurrent?: boolean;
   /** 抛出 ToolRejected 表示“确定没有生效”；其他任何异常都视为结果未知。 */
   execute: (args: Args, ctx: ToolContext) => Promise<Json>;
   /** verifiable 工具必须提供。 */
@@ -102,12 +104,17 @@ export type Op =
   | { op: "sleep"; runId: string; epoch: number; ms: number }
   | { op: "model"; runId: string; epoch: number; messages: Message[] }
   | { op: "tool"; runId: string; epoch: number; tool: string; args: Args; key: string; dispatchBy: number | null }
+  /** 发出请求但不等待；结果由 join 取回。 */
+  | { op: "start"; runId: string; epoch: number; callId: string; tool: string; args: Args; key: string; dispatchBy: number | null }
+  /** 等待任意一个已发出的请求，先完成的先返回。 */
+  | { op: "join"; runId: string; epoch: number }
   | { op: "probe"; runId: string; epoch: number; tool: string; args: Args; key: string };
 
 export type ToolOutcome =
   | { kind: "ok"; result: Json }
   | { kind: "rejected"; error: string; retryable: boolean }
   | { kind: "unknown"; error: string };
+export interface Joined { callId: string; outcome: ToolOutcome }
 export type ModelOutcome = { ok: true; reply: ModelReply } | { ok: false; error: string; retryable: boolean };
 export type ProbeOutcome = { ok: true; value: ProbeResult } | { ok: false; error: string };
 

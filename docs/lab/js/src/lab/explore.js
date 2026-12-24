@@ -9,13 +9,14 @@ export function* extensions(trace             , from        , spans             
     const at = s.i;
     yield { at, kind: "crash" };
     yield { at, kind: "crash_long" };
-    if (s.op === "tool") {
+    if (s.op === "tool" || s.op === "start") {
       yield { at, kind: "crash_late" };
       yield { at, kind: "lost_reply" };
       yield { at, kind: "late" };
       yield { at, kind: "dropped" };
       yield { at, kind: "throttled" };
     }
+    for (let pick = 1; pick < (s.inFlight ?? 0); pick++) yield { at, kind: "reorder", pick };
     if (s.op === "model") yield { at, kind: "model_error" };
     if (s.op === "probe") yield { at, kind: "probe_error" };
     for (const span of spans(trace.length - at)) yield { at, kind: "stall", span };

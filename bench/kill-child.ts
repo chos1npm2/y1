@@ -3,11 +3,11 @@ import { scriptedModel, shopTools } from "../src/demo/shop.ts";
 import { Runtime } from "../src/runtime.ts";
 import { SqliteStore } from "../src/store-sqlite.ts";
 
-const [db, url, run, killAt] = process.argv.slice(2) as [string, string, string, string];
+const [db, url, run, killAt, mode] = process.argv.slice(2) as [string, string, string, string, string];
 const store = new SqliteStore(db);
 let n = 0;
 const rt = new Runtime({
-  store, model: scriptedModel, tools: shopTools(url, 900, 800), leaseMs: 700, backoffMs: 20,
+  store, model: scriptedModel, tools: shopTools(url, 900, 800).map((t) => ({ ...t, concurrent: mode === "parallel" })), leaseMs: 700, backoffMs: 20,
   onOp: () => { if (n++ === Number(killAt)) process.kill(process.pid, "SIGKILL"); },
 });
 process.stdout.write("ready\n");

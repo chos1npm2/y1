@@ -1,5 +1,5 @@
 {
-  "seconds": 11.7,
+  "seconds": 82.3,
   "threads": 16,
   "comparison": [
     {
@@ -37,6 +37,25 @@
       "first": [
         {
           "at": 10,
+          "kind": "crash_late"
+        }
+      ]
+    },
+    {
+      "workload": "incident",
+      "policy": "restart",
+      "depth": 2,
+      "schedules": 65699,
+      "bad": 42002,
+      "completed": 65699,
+      "escalated": 0,
+      "modelCalls": 366335,
+      "byKind": {
+        "duplicate": 42002
+      },
+      "first": [
+        {
+          "at": 14,
           "kind": "crash_late"
         }
       ]
@@ -81,6 +100,25 @@
       ]
     },
     {
+      "workload": "incident",
+      "policy": "checkpoint",
+      "depth": 2,
+      "schedules": 44376,
+      "bad": 19258,
+      "completed": 44376,
+      "escalated": 0,
+      "modelCalls": 146136,
+      "byKind": {
+        "duplicate": 19258
+      },
+      "first": [
+        {
+          "at": 14,
+          "kind": "crash_late"
+        }
+      ]
+    },
+    {
       "workload": "refund",
       "policy": "keys",
       "depth": 2,
@@ -116,6 +154,25 @@
         {
           "at": 10,
           "kind": "crash_late"
+        }
+      ]
+    },
+    {
+      "workload": "incident",
+      "policy": "keys",
+      "depth": 2,
+      "schedules": 44376,
+      "bad": 16881,
+      "completed": 44376,
+      "escalated": 0,
+      "modelCalls": 146136,
+      "byKind": {
+        "duplicate": 16881
+      },
+      "first": [
+        {
+          "at": 15,
+          "kind": "crash_long"
         }
       ]
     },
@@ -158,6 +215,25 @@
       ]
     },
     {
+      "workload": "incident",
+      "policy": "at_most_once",
+      "depth": 2,
+      "schedules": 43283,
+      "bad": 16310,
+      "completed": 43283,
+      "escalated": 0,
+      "modelCalls": 143361,
+      "byKind": {
+        "false_failure": 16310
+      },
+      "first": [
+        {
+          "at": 16,
+          "kind": "crash_late"
+        }
+      ]
+    },
+    {
       "workload": "refund",
       "policy": "ratchet",
       "depth": 2,
@@ -180,6 +256,18 @@
       "modelCalls": 146784,
       "byKind": {},
       "first": null
+    },
+    {
+      "workload": "incident",
+      "policy": "ratchet",
+      "depth": 2,
+      "schedules": 51464,
+      "bad": 0,
+      "completed": 51464,
+      "escalated": 23191,
+      "modelCalls": 168312,
+      "byKind": {},
+      "first": null
     }
   ],
   "random": [
@@ -200,10 +288,249 @@
       "schedules": 60000,
       "bad": 0,
       "completed": 59996,
-      "escalated": 2900,
-      "modelCalls": 273077,
+      "escalated": 2899,
+      "modelCalls": 273078,
       "byKind": {},
       "first": null
+    },
+    {
+      "workload": "incident",
+      "maxFaults": 8,
+      "schedules": 60000,
+      "bad": 0,
+      "completed": 59998,
+      "escalated": 28550,
+      "modelCalls": 202660,
+      "byKind": {},
+      "first": null
+    }
+  ],
+  "generated": [
+    {
+      "policy": "restart",
+      "schedules": 24000,
+      "bad": 16446,
+      "completed": 24000,
+      "escalated": 0,
+      "modelCalls": 171780,
+      "byKind": {},
+      "first": [
+        {
+          "at": 10,
+          "kind": "stall",
+          "span": 5
+        },
+        {
+          "at": 24,
+          "kind": "stall",
+          "span": 17
+        }
+      ]
+    },
+    {
+      "policy": "checkpoint",
+      "schedules": 24000,
+      "bad": 7488,
+      "completed": 23996,
+      "escalated": 0,
+      "modelCalls": 99774,
+      "byKind": {},
+      "first": [
+        {
+          "at": 10,
+          "kind": "stall",
+          "span": 5
+        },
+        {
+          "at": 18,
+          "kind": "stall",
+          "span": 8
+        }
+      ]
+    },
+    {
+      "policy": "keys",
+      "schedules": 24000,
+      "bad": 5624,
+      "completed": 23996,
+      "escalated": 0,
+      "modelCalls": 99774,
+      "byKind": {},
+      "first": [
+        {
+          "at": 7,
+          "kind": "stall",
+          "span": 1
+        }
+      ]
+    },
+    {
+      "policy": "at_most_once",
+      "schedules": 24000,
+      "bad": 6298,
+      "completed": 24000,
+      "escalated": 0,
+      "modelCalls": 105278,
+      "byKind": {},
+      "first": [
+        {
+          "at": 7,
+          "kind": "stall",
+          "span": 13
+        }
+      ]
+    },
+    {
+      "policy": "ratchet",
+      "schedules": 240000,
+      "bad": 0,
+      "completed": 239989,
+      "escalated": 47497,
+      "modelCalls": 990293,
+      "byKind": {},
+      "first": null
+    },
+    {
+      "policy": "no_intent",
+      "schedules": 24000,
+      "bad": 5143,
+      "completed": 23996,
+      "escalated": 916,
+      "modelCalls": 99790,
+      "byKind": {},
+      "first": [
+        {
+          "at": 7,
+          "kind": "stall",
+          "span": 1
+        }
+      ]
+    },
+    {
+      "policy": "fresh_key",
+      "schedules": 24000,
+      "bad": 1515,
+      "completed": 24000,
+      "escalated": 4703,
+      "modelCalls": 99005,
+      "byKind": {},
+      "first": [
+        {
+          "at": 7,
+          "kind": "stall",
+          "span": 13
+        }
+      ]
+    },
+    {
+      "policy": "no_fencing",
+      "schedules": 24000,
+      "bad": 7964,
+      "completed": 19220,
+      "escalated": 2256,
+      "modelCalls": 99354,
+      "byKind": {},
+      "first": [
+        {
+          "at": 10,
+          "kind": "stall",
+          "span": 3
+        },
+        {
+          "at": 219,
+          "kind": "stall",
+          "span": 3
+        }
+      ]
+    },
+    {
+      "policy": "no_deadline",
+      "schedules": 24000,
+      "bad": 547,
+      "completed": 24000,
+      "escalated": 4699,
+      "modelCalls": 99028,
+      "byKind": {},
+      "first": [
+        {
+          "at": 17,
+          "kind": "stall",
+          "span": 25
+        },
+        {
+          "at": 23,
+          "kind": "stall",
+          "span": 30
+        }
+      ]
+    },
+    {
+      "policy": "no_horizon",
+      "schedules": 24000,
+      "bad": 206,
+      "completed": 24000,
+      "escalated": 4695,
+      "modelCalls": 99012,
+      "byKind": {},
+      "first": [
+        {
+          "at": 6,
+          "kind": "late"
+        }
+      ]
+    },
+    {
+      "policy": "forget_doubt",
+      "schedules": 24000,
+      "bad": 2,
+      "completed": 24000,
+      "escalated": 4701,
+      "modelCalls": 99006,
+      "byKind": {},
+      "first": [
+        {
+          "at": 38,
+          "kind": "stall",
+          "span": 8
+        },
+        {
+          "at": 63,
+          "kind": "stall",
+          "span": 5
+        },
+        {
+          "at": 64,
+          "kind": "crash"
+        },
+        {
+          "at": 70,
+          "kind": "throttled"
+        },
+        {
+          "at": 74,
+          "kind": "stall",
+          "span": 8
+        },
+        {
+          "at": 75,
+          "kind": "crash"
+        }
+      ]
+    },
+    {
+      "policy": "no_key_ttl",
+      "schedules": 24000,
+      "bad": 527,
+      "completed": 24000,
+      "escalated": 3402,
+      "modelCalls": 98968,
+      "byKind": {},
+      "first": [
+        {
+          "at": 7,
+          "kind": "crash_long"
+        }
+      ]
     }
   ],
   "ablations": [
@@ -247,6 +574,25 @@
       ]
     },
     {
+      "workload": "incident",
+      "ablation": "no_intent",
+      "depth": 1,
+      "schedules": 257,
+      "bad": 60,
+      "completed": 257,
+      "escalated": 3,
+      "modelCalls": 816,
+      "byKind": {
+        "duplicate": 60
+      },
+      "first": [
+        {
+          "at": 15,
+          "kind": "crash_long"
+        }
+      ]
+    },
+    {
       "workload": "refund",
       "ablation": "fresh_key",
       "depth": 1,
@@ -280,6 +626,25 @@
       "first": [
         {
           "at": 18,
+          "kind": "crash_late"
+        }
+      ]
+    },
+    {
+      "workload": "incident",
+      "ablation": "fresh_key",
+      "depth": 1,
+      "schedules": 273,
+      "bad": 33,
+      "completed": 273,
+      "escalated": 78,
+      "modelCalls": 864,
+      "byKind": {
+        "duplicate": 33
+      },
+      "first": [
+        {
+          "at": 16,
           "kind": "crash_late"
         }
       ]
@@ -328,6 +693,26 @@
       ]
     },
     {
+      "workload": "incident",
+      "ablation": "no_fencing",
+      "depth": 1,
+      "schedules": 273,
+      "bad": 78,
+      "completed": 273,
+      "escalated": 43,
+      "modelCalls": 1002,
+      "byKind": {
+        "duplicate": 78
+      },
+      "first": [
+        {
+          "at": 1,
+          "kind": "stall",
+          "span": 3
+        }
+      ]
+    },
+    {
       "workload": "refund",
       "ablation": "no_deadline",
       "depth": 1,
@@ -364,6 +749,26 @@
           "at": 12,
           "kind": "stall",
           "span": 5
+        }
+      ]
+    },
+    {
+      "workload": "incident",
+      "ablation": "no_deadline",
+      "depth": 1,
+      "schedules": 273,
+      "bad": 4,
+      "completed": 273,
+      "escalated": 78,
+      "modelCalls": 864,
+      "byKind": {
+        "duplicate": 4
+      },
+      "first": [
+        {
+          "at": 16,
+          "kind": "stall",
+          "span": 13
         }
       ]
     },
@@ -401,6 +806,25 @@
       "first": [
         {
           "at": 12,
+          "kind": "crash_late"
+        }
+      ]
+    },
+    {
+      "workload": "incident",
+      "ablation": "no_horizon",
+      "depth": 1,
+      "schedules": 273,
+      "bad": 2,
+      "completed": 273,
+      "escalated": 78,
+      "modelCalls": 864,
+      "byKind": {
+        "duplicate": 2
+      },
+      "first": [
+        {
+          "at": 17,
           "kind": "crash_late"
         }
       ]
@@ -454,6 +878,30 @@
       ]
     },
     {
+      "workload": "incident",
+      "ablation": "forget_doubt",
+      "depth": 2,
+      "schedules": 51464,
+      "bad": 10,
+      "completed": 51464,
+      "escalated": 23191,
+      "modelCalls": 168312,
+      "byKind": {
+        "duplicate": 10
+      },
+      "first": [
+        {
+          "at": 17,
+          "kind": "stall",
+          "span": 3
+        },
+        {
+          "at": 21,
+          "kind": "crash_long"
+        }
+      ]
+    },
+    {
       "workload": "refund",
       "ablation": "no_key_ttl",
       "depth": 1,
@@ -487,6 +935,25 @@
       "first": [
         {
           "at": 19,
+          "kind": "crash_long"
+        }
+      ]
+    },
+    {
+      "workload": "incident",
+      "ablation": "no_key_ttl",
+      "depth": 1,
+      "schedules": 273,
+      "bad": 4,
+      "completed": 273,
+      "escalated": 78,
+      "modelCalls": 864,
+      "byKind": {
+        "duplicate": 4
+      },
+      "first": [
+        {
+          "at": 17,
           "kind": "crash_long"
         }
       ]
